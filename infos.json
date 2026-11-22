@@ -1,0 +1,13 @@
+{
+  "name": "melodi_search",
+  "title": "MELODI Search",
+  "version": "1.0.0",
+  "description": "Moteur de recherche unifié style Google avec champs personnalisés et filtrage dynamique par facettes.",
+  "author": "BYT3LAB",
+  "category": "productivity",
+  "icon": "search",
+  "depends": [
+    "base"
+  ],
+  "depends_python": []
+}

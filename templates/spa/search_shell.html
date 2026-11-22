@@ -1,0 +1,305 @@
+<link rel="stylesheet" href="{{ _url('static', {'module': 'melodi_search', 'path': ['spa', 'search', 'search.css']}) }}">
+
+<div class="container-fluid py-3 melodi-search-spa">
+  <div id="melodi-search-app">
+    <div class="ds-card p-4 shadow-sm">
+      <div class="ds-skeleton-line mb-3" style="width: 260px; height: 32px;"></div>
+      <div class="ds-skeleton-line mb-2" style="height: 100px;"></div>
+    </div>
+  </div>
+</div>
+
+<template id="tpl-melodi-search-spa">
+  <div>
+    <!-- Messages globaux -->
+    <div v-if="$store.state.error" class="ds-alert ds-alert-danger mb-3 d-flex justify-content-between align-items-center">
+      <span>[[ $store.state.error ]]</span>
+      <button type="button" class="btn-close" @click="$store.commit('SET_ERROR', null)"></button>
+    </div>
+    <div v-if="$store.state.statusMessage" class="ds-alert ds-alert-success mb-3 d-flex justify-content-between align-items-center">
+      <span>[[ $store.state.statusMessage ]]</span>
+      <button type="button" class="btn-close" @click="$store.commit('SET_STATUS_MESSAGE', null)"></button>
+    </div>
+
+    <!-- MODE ACCUEIL STYLE GOOGLE -->
+    <div v-if="!$store.state.hasSearched" class="search-hero">
+      <h1 class="search-hero-title">MELODI Search</h1>
+      <p class="search-hero-subtitle">Recherchez instantanément dans tous vos modules et filtrez par attributs personnalisés.</p>
+
+      <form @submit.prevent="submitSearch" class="search-bar-wrapper mb-4">
+        <div class="search-bar-box">
+          <img :src="icon('search', '#64748b')" width="20" height="20" alt="" />
+          <input
+            type="text"
+            :value="$store.state.query"
+            @input="onQueryInput($event.target.value)"
+            placeholder="Rechercher un produit, un contact, une référence..."
+            autofocus
+          />
+          <button type="submit" class="ds-btn ds-btn-primary rounded-pill px-4">Rechercher</button>
+        </div>
+
+        <div v-if="$store.state.suggestions.length" class="search-suggestions-dropdown">
+          <div
+            v-for="s in $store.state.suggestions"
+            :key="s.doc_id"
+            class="suggestion-item"
+            @click="pickSuggestion(s)"
+          >
+            <span class="fw-semibold">[[ s.title ]]</span>
+            <span class="ds-badge ds-badge-secondary">[[ s.entity_type ]]</span>
+          </div>
+        </div>
+      </form>
+
+      <!-- Accès rapide par source -->
+      <div v-if="$store.state.sources.length" class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+        <button
+          v-for="src in $store.state.sources"
+          :key="src.source_key"
+          type="button"
+          class="ds-btn ds-btn-outline-secondary btn-sm rounded-pill"
+          @click="selectScope(src.source_key)"
+        >
+          [[ src.label ]]
+        </button>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          class="ds-btn ds-btn-outline-secondary btn-sm"
+          :disabled="$store.state.reindexing"
+          @click="$store.dispatch('reindexAll')"
+        >
+          [[ $store.state.reindexing ? 'Réindexation en cours...' : 'Réindexer les modules' ]]
+        </button>
+      </div>
+    </div>
+
+    <!-- MODE RÉSULTATS -->
+    <div v-else>
+      <!-- Barre supérieure -->
+      <div class="row align-items-center g-3 mb-3">
+        <div class="col-lg-8">
+          <form @submit.prevent="submitSearch" class="search-bar-wrapper">
+            <div class="search-bar-box">
+              <img :src="icon('search', '#64748b')" width="18" height="18" alt="" />
+              <input
+                type="text"
+                :value="$store.state.query"
+                @input="onQueryInput($event.target.value)"
+                placeholder="Rechercher..."
+              />
+              <button type="submit" class="ds-btn ds-btn-primary rounded-pill px-3 btn-sm">Rechercher</button>
+            </div>
+            <div v-if="$store.state.suggestions.length" class="search-suggestions-dropdown">
+              <div
+                v-for="s in $store.state.suggestions"
+                :key="s.doc_id"
+                class="suggestion-item"
+                @click="pickSuggestion(s)"
+              >
+                <span class="fw-semibold">[[ s.title ]]</span>
+                <span class="ds-badge ds-badge-secondary">[[ s.entity_type ]]</span>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="col-lg-4 d-flex justify-content-lg-end gap-2">
+          <select class="ds-input" style="max-width: 220px;" :value="$store.state.sort" @change="changeSort($event.target.value)">
+            <option value="relevance">Trier : Pertinence</option>
+            <option value="updated_at">Trier : Plus récent</option>
+            <template v-for="nf in numericSortFields" :key="nf.key">
+              <option :value="'attr:' + nf.key + ':asc'">[[ nf.label ]] : Croissant</option>
+              <option :value="'attr:' + nf.key + ':desc'">[[ nf.label ]] : Décroissant</option>
+            </template>
+          </select>
+          <button
+            type="button"
+            class="ds-btn ds-btn-outline-secondary btn-sm"
+            :disabled="$store.state.reindexing"
+            @click="$store.dispatch('reindexAll')"
+          >
+            [[ $store.state.reindexing ? '...' : 'Réindexer' ]]
+          </button>
+        </div>
+      </div>
+
+      <!-- Onglets par source -->
+      <div class="search-tabs">
+        <button
+          type="button"
+          class="search-tab-btn"
+          :class="{ active: $store.state.scope === 'all' }"
+          @click="selectScope('all')"
+        >
+          Tout ([[ totalAllCount ]])
+        </button>
+        <button
+          v-for="src in $store.state.sources"
+          :key="src.source_key"
+          type="button"
+          class="search-tab-btn"
+          :class="{ active: $store.state.scope === src.source_key }"
+          @click="selectScope(src.source_key)"
+        >
+          [[ src.label ]] ([[ $store.state.scopeCounts[src.source_key] || 0 ]])
+        </button>
+      </div>
+
+      <div class="row g-4">
+        <!-- Panneau de filtres dynamiques (si la source déclare des champs personnalisés) -->
+        <div v-if="activeFields.length > 0" class="col-lg-3">
+          <div class="ds-card p-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+              <h6 class="fw-bold mb-0">Filtres : [[ activeSource.label ]]</h6>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @click="resetFilters">Réinitialiser</button>
+            </div>
+
+            <div v-for="field in activeFields" :key="field.key" class="mb-3">
+              <label class="form-label fw-semibold small mb-1">
+                [[ field.label ]]
+                <span v-if="field.unit" class="text-muted">([[ field.unit ]])</span>
+              </label>
+
+              <!-- Select / Facettes -->
+              <div v-if="field.type === 'select'">
+                <div v-if="getFacetOptions(field).length > 0" class="d-flex flex-column gap-1">
+                  <div
+                    v-for="opt in getFacetOptions(field)"
+                    :key="opt.value"
+                    class="facet-pill"
+                    :class="{ active: $store.state.filters[field.key] === opt.value }"
+                    @click="setFilter(field.key, $store.state.filters[field.key] === opt.value ? '' : opt.value)"
+                  >
+                    <span>[[ opt.value ]]</span>
+                    <span v-if="opt.count !== null" class="ds-badge ds-badge-secondary">[[ opt.count ]]</span>
+                  </div>
+                </div>
+                <input
+                  v-else
+                  type="text"
+                  class="ds-input w-100"
+                  :value="$store.state.filters[field.key] || ''"
+                  @change="setFilter(field.key, $event.target.value)"
+                  placeholder="Filtrer..."
+                />
+              </div>
+
+              <!-- Plage numérique (ex: Prix min / max) -->
+              <div v-else-if="field.type === 'number_range'" class="d-flex gap-2">
+                <input
+                  type="number"
+                  step="any"
+                  class="ds-input w-50"
+                  placeholder="Min"
+                  :value="$store.state.filters[field.key]?.min ?? ''"
+                  @change="setRangeFilter(field.key, 'min', $event.target.value)"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  class="ds-input w-50"
+                  placeholder="Max"
+                  :value="$store.state.filters[field.key]?.max ?? ''"
+                  @change="setRangeFilter(field.key, 'max', $event.target.value)"
+                />
+              </div>
+
+              <!-- Plage de dates -->
+              <div v-else-if="field.type === 'date_range'" class="d-flex flex-column gap-2">
+                <input
+                  type="date"
+                  class="ds-input w-100"
+                  :value="$store.state.filters[field.key]?.from ?? ''"
+                  @change="setRangeFilter(field.key, 'from', $event.target.value)"
+                />
+                <input
+                  type="date"
+                  class="ds-input w-100"
+                  :value="$store.state.filters[field.key]?.to ?? ''"
+                  @change="setRangeFilter(field.key, 'to', $event.target.value)"
+                />
+              </div>
+
+              <!-- Booléen -->
+              <div v-else-if="field.type === 'boolean'" class="form-check form-switch">
+                <input
+                  type="checkbox"
+                  class="form-check-input"
+                  :id="'filter-' + field.key"
+                  :checked="$store.state.filters[field.key] === true"
+                  @change="setFilter(field.key, $event.target.checked ? true : null)"
+                />
+                <label class="form-check-label small" :for="'filter-' + field.key">Oui uniquement</label>
+              </div>
+
+              <!-- Texte libre -->
+              <div v-else>
+                <input
+                  type="text"
+                  class="ds-input w-100"
+                  :value="$store.state.filters[field.key] || ''"
+                  @change="setFilter(field.key, $event.target.value)"
+                  placeholder="Contient..."
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Liste des résultats -->
+        <div :class="activeFields.length > 0 ? 'col-lg-9' : 'col-12'">
+          <div class="text-muted small mb-3">
+            [[ $store.state.total ]] résultat(s) trouvé(s)
+          </div>
+
+          <div v-if="$store.state.loading" class="ds-card p-4">
+            <div class="ds-skeleton-line mb-2" style="height: 20px; width: 45%;"></div>
+            <div class="ds-skeleton-line mb-3" style="height: 16px; width: 85%;"></div>
+            <div class="ds-skeleton-line mb-2" style="height: 20px; width: 40%;"></div>
+          </div>
+
+          <div v-else-if="!$store.state.results.length" class="ds-card p-5 text-center text-muted">
+            Aucun résultat ne correspond à votre recherche et vos filtres.
+          </div>
+
+          <div v-else class="d-flex flex-column gap-3">
+            <div v-for="item in $store.state.results" :key="item.doc_id" class="ds-card p-3 shadow-sm search-result-card">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <div>
+                  <div class="text-muted small mb-1">[[ item.module ]] › [[ item.entity_type ]]</div>
+                  <a :href="item.url" class="search-result-title">[[ item.title ]]</a>
+                </div>
+                <span v-if="item.metadata?.badge" class="ds-badge ds-badge-primary">[[ item.metadata.badge ]]</span>
+              </div>
+
+              <div v-if="item.subtitle" class="small fw-semibold text-muted mb-1">[[ item.subtitle ]]</div>
+              <div v-if="item.snippet" class="search-result-snippet mb-2" v-html="item.snippet"></div>
+
+              <div v-if="formatAttributeEntries(item.attributes).length" class="d-flex flex-wrap gap-2 mt-2">
+                <span
+                  v-for="[k, v] in formatAttributeEntries(item.attributes)"
+                  :key="k"
+                  class="ds-badge ds-badge-secondary"
+                >
+                  [[ k ]]: [[ v ]]
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pagination -->
+          <div v-if="totalPages > 1" class="d-flex justify-content-center align-items-center gap-2 mt-4">
+            <button type="button" class="ds-btn ds-btn-outline-secondary btn-sm" :disabled="$store.state.page <= 1" @click="goToPage($store.state.page - 1)">Précédent</button>
+            <span class="small text-muted">Page [[ $store.state.page ]] / [[ totalPages ]]</span>
+            <button type="button" class="ds-btn ds-btn-outline-secondary btn-sm" :disabled="$store.state.page >= totalPages" @click="goToPage($store.state.page + 1)">Suivant</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" src="{{ _url('static', {'module': 'melodi_search', 'path': ['spa', 'search', 'app.js']}) }}"></script>

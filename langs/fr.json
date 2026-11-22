@@ -1,0 +1,11 @@
+{
+  "title": "Recherche Globale",
+  "placeholder": "Rechercher un produit, un contact, une facture...",
+  "search_button": "Rechercher",
+  "all_sources": "Tout",
+  "filters": "Filtres",
+  "reset_filters": "Réinitialiser",
+  "reindex": "Réindexer",
+  "no_results": "Aucun résultat trouvé pour cette recherche.",
+  "results_count": "résultat(s)"
+}

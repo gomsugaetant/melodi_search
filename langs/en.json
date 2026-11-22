@@ -1,0 +1,11 @@
+{
+  "title": "Global Search",
+  "placeholder": "Search a product, contact, invoice...",
+  "search_button": "Search",
+  "all_sources": "All",
+  "filters": "Filters",
+  "reset_filters": "Reset",
+  "reindex": "Reindex",
+  "no_results": "No results found for this query.",
+  "results_count": "result(s)"
+}
