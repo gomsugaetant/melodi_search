@@ -49,6 +49,24 @@ class MelodiSearchModule(ApplicationModule):
         self.add_action("remove_document", self.action_remove_document)
 
         self.add_navigation()
+        await self.integration_with_module("base", self._register_spotlight_extensions)
+
+    async def _register_spotlight_extensions(self, base_module):
+        """Enregistre la commande de navigation de melodi_search dans le Spotlight."""
+        await base_module.execute_action("register_spotlight_command", {
+            "id": "melodi_search:open_search",
+            "module": "melodi_search",
+            "title": "Recherche globale",
+            "subtitle": "Rechercher dans tous les documents indexés de l'ERP",
+            "icon": "search",
+            "mode": "/",
+            "category": "Recherche",
+            "keywords": ["recherche", "search", "documents", "index", "trouver"],
+            "action_type": "navigate",
+            "url": "/admin/melodi_search/",
+            "required_permission": "melodi_search.search:read",
+            "priority": 84,
+        })
 
     async def action_register_source(self, payload: dict[str, Any]):
         if not self.search_service:
