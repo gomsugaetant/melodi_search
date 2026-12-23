@@ -29,6 +29,8 @@ class MelodiSearchModule(ApplicationModule):
     async def load(self):
         self.permissions = self._get_permissions()
         self.search_service = SearchService(self)
+        from modules.melodi_search.tasks import register_search_tasks
+        register_search_tasks(self)
 
         if getattr(getattr(self.app, "server", None), "app", None) and self.app.server.app.debug:
             await self.run_dev_migrations()
@@ -39,6 +41,7 @@ class MelodiSearchModule(ApplicationModule):
             router.add_route("/search", SearchAPIController.search, methods=["GET", "POST"])
             router.add_route("/suggest", SearchAPIController.suggest, methods=["GET"])
             router.add_route("/reindex", SearchAPIController.reindex, methods=["POST"])
+            router.add_route("/reindex/status", SearchAPIController.reindex_status, methods=["GET"])
 
         # Route Web SPA
         self.admin_router.add_route("/", SearchWebController.index, methods=["GET"])

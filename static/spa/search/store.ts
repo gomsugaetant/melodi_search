@@ -140,7 +140,35 @@ export const store = new MelodiStore({
       try {
         const res = await window.melodi.api.post('/api/melodi_search/reindex', {});
         const data = unwrap(res, {});
-        commit('SET_STATUS_MESSAGE', res?.message || `${data?.indexed || 0} document(s) réindexé(s).`);
+        const taskId = res?.task_id || data?.task_id;
+        if ((res?.queued || data?.queued) && taskId) {
+          commit('SET_STATUS_MESSAGE', 'Réindexation en cours en arrière-plan...');
+          let finished = false;
+          for (let i = 0; i < 60; i++) {
+            await new Promise((r) => setTimeout(r, 500));
+            const st = await window.melodi.api.get(
+              `/api/melodi_search/reindex/status?task_id=${encodeURIComponent(taskId)}`,
+              { cache: false }
+            );
+            const status = String(st?.status || '').toUpperCase();
+            if (status === 'SUCCESS' || status === 'COMPLETED') {
+              const indexed = st?.result?.indexed ?? 0;
+              commit('SET_STATUS_MESSAGE', `${indexed} document(s) réindexé(s).`);
+              finished = true;
+              break;
+            }
+            if (status === 'FAILURE' || status === 'FAILED') {
+              commit('SET_ERROR', st?.result?.error || 'Erreur lors de la réindexation en arrière-plan');
+              finished = true;
+              break;
+            }
+          }
+          if (!finished) {
+            commit('SET_STATUS_MESSAGE', 'Réindexation toujours en cours en arrière-plan.');
+          }
+        } else {
+          commit('SET_STATUS_MESSAGE', res?.message || `${data?.indexed || 0} document(s) réindexé(s).`);
+        }
         if (state.hasSearched) {
           await dispatch('executeSearch');
         }

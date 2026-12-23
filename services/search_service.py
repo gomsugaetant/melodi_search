@@ -107,3 +107,14 @@ class SearchService:
             indexed += await self.repo.bulk_upsert_documents(batch)
 
         return {"success": True, "indexed": indexed}
+
+    async def enqueue_reindex(self, batch_size: int = 500) -> dict[str, Any]:
+        """Planifie une réindexation complète via app.task_manager (fallback synchrone si absent)."""
+        app = getattr(self.module, "app", None)
+        task_manager = getattr(app, "task_manager", None) if app is not None else None
+        if task_manager is not None and hasattr(task_manager, "dispatch"):
+            task_id = await task_manager.dispatch("melodi_search.reindex_all", batch_size=int(batch_size or 500))
+            return {"success": True, "queued": True, "task_id": task_id}
+
+        res = await self.reindex_all(batch_size=batch_size)
+        return {**res, "queued": False, "task_id": None}

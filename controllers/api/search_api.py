@@ -130,7 +130,55 @@ class SearchAPIController:
     async def reindex(request: Request, response: Response):
         try:
             svc = SearchAPIController._get_service(request)
-            res = await svc.reindex_all()
-            return response.send_json({"success": True, "data": res, "message": f"{res.get('indexed', 0)} document(s) réindexé(s)"})
+            body = getattr(request, "json", None) or {}
+            sync_mode = bool(body.get("sync", False))
+            batch_size = int(body.get("batch_size", 500) or 500)
+
+            if sync_mode:
+                res = await svc.reindex_all(batch_size=batch_size)
+                return response.send_json({
+                    "success": True,
+                    "queued": False,
+                    "data": res,
+                    "message": f"{res.get('indexed', 0)} document(s) réindexé(s)",
+                })
+
+            res = await svc.enqueue_reindex(batch_size=batch_size)
+            if res.get("queued"):
+                return response.send_json({
+                    "success": True,
+                    "queued": True,
+                    "task_id": res.get("task_id"),
+                    "data": res,
+                    "message": "Réindexation lancée en arrière-plan.",
+                })
+            return response.send_json({
+                "success": True,
+                "queued": False,
+                "data": res,
+                "message": f"{res.get('indexed', 0)} document(s) réindexé(s)",
+            })
+        except Exception as e:
+            return response.send_json({"success": False, "error": str(e)}, status=500)
+
+    @staticmethod
+    @require_permission("melodi_search.search:admin")
+    async def reindex_status(request: Request, response: Response):
+        try:
+            query = getattr(request, "query", None) or {}
+            task_id = str(query.get("task_id") or "").strip()
+            if not task_id:
+                return response.send_json({"success": False, "error": "Paramètre 'task_id' requis."}, status=400)
+            tm = getattr(request.app, "task_manager", None)
+            if tm is None:
+                return response.send_json({"success": False, "error": "TaskManager indisponible."}, status=503)
+            status = await tm.get_status(task_id)
+            result = await tm.get_result(task_id) if str(status).upper() in ("SUCCESS", "FAILURE", "COMPLETED", "FAILED") else None
+            return response.send_json({
+                "success": True,
+                "task_id": task_id,
+                "status": str(status),
+                "result": result,
+            })
         except Exception as e:
             return response.send_json({"success": False, "error": str(e)}, status=500)
