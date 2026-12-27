@@ -3,3 +3,11 @@ __pycache__/
 *.pyo
 .pytest_cache/
 *.js.map
+
+# Compiled frontend assets (generated from .ts / .scss)
+static/**/*.js
+static/**/*.css
+!static/**/libs/**
+!static/**/lib/**
+!static/**/vendor/**
+!static/**/vendors/**

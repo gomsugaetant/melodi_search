@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
-from core.module import ApplicationModule, Permission
+from core.module import ApplicationModule, Perm
 from modules.melodi_search.controllers.api import SearchAPIController
 from modules.melodi_search.controllers.web import SearchWebController
 from modules.melodi_search.services import SearchService
@@ -14,11 +14,10 @@ class MelodiSearchModule(ApplicationModule):
         super().__init__(name="melodi_search", router_name="melodi_search")
         self.search_service: SearchService | None = None
 
-    def _get_permissions(self):
-        return [
-            Permission(self, "search:read", description="Effectuer des recherches dans l'ERP"),
-            Permission(self, "search:admin", description="Déclencher la réindexation globale"),
-        ]
+    permissions = [
+        Perm("search:read", description="Effectuer des recherches dans l'ERP"),
+        Perm("search:admin", description="Déclencher la réindexation globale"),
+    ]
 
     async def run_dev_migrations(self):
         from modules.melodi_search.models import SearchDocumentModel, SearchSourceModel
@@ -27,7 +26,6 @@ class MelodiSearchModule(ApplicationModule):
             await self.search_service.repo.ensure_indexes()
 
     async def load(self):
-        self.permissions = self._get_permissions()
         self.search_service = SearchService(self)
         from modules.melodi_search.tasks import register_search_tasks
         register_search_tasks(self)
