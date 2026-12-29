@@ -58,7 +58,7 @@
           v-for="src in $store.state.sources"
           :key="src.source_key"
           type="button"
-          class="ds-btn ds-btn-outline-secondary btn-sm rounded-pill"
+          class="ds-btn ds-btn-gray btn-sm rounded-pill"
           @click="selectScope(src.source_key)"
         >
           [[ src.label ]]
@@ -68,7 +68,7 @@
       <div>
         <button
           type="button"
-          class="ds-btn ds-btn-outline-secondary btn-sm"
+          class="ds-btn ds-btn-gray btn-sm"
           :disabled="$store.state.reindexing"
           @click="$store.dispatch('reindexAll')"
         >
@@ -117,7 +117,7 @@
           </select>
           <button
             type="button"
-            class="ds-btn ds-btn-outline-secondary btn-sm"
+            class="ds-btn ds-btn-gray btn-sm"
             :disabled="$store.state.reindexing"
             @click="$store.dispatch('reindexAll')"
           >
@@ -292,9 +292,9 @@
 
           <!-- Pagination -->
           <div v-if="totalPages > 1" class="d-flex justify-content-center align-items-center gap-2 mt-4">
-            <button type="button" class="ds-btn ds-btn-outline-secondary btn-sm" :disabled="$store.state.page <= 1" @click="goToPage($store.state.page - 1)">Précédent</button>
+            <button type="button" class="ds-btn ds-btn-gray btn-sm" :disabled="$store.state.page <= 1" @click="goToPage($store.state.page - 1)">Précédent</button>
             <span class="small text-muted">Page [[ $store.state.page ]] / [[ totalPages ]]</span>
-            <button type="button" class="ds-btn ds-btn-outline-secondary btn-sm" :disabled="$store.state.page >= totalPages" @click="goToPage($store.state.page + 1)">Suivant</button>
+            <button type="button" class="ds-btn ds-btn-gray btn-sm" :disabled="$store.state.page >= totalPages" @click="goToPage($store.state.page + 1)">Suivant</button>
           </div>
         </div>
       </div>
